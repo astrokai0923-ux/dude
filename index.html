@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>고급 시험 자리 배치 시스템</title>
+
+  <style>
+    *{
+      box-sizing:border-box;
+      font-family:Arial, sans-serif;
+    }
+
+    body{
+      margin:0;
+      padding:30px;
+      background:#f3f4f6;
+    }
+
+    h1{
+      text-align:center;
+      margin-bottom:25px;
+    }
+
+    .container{
+      max-width:1300px;
+      margin:auto;
+      display:grid;
+      grid-template-columns:350px 1fr;
+      gap:20px;
+    }
+
+    .card{
+      background:white;
+      border-radius:16px;
+      padding:20px;
+      box-shadow:0 4px 10px rgba(0,0,0,0.08);
+    }
+
+    h2{
+      margin-top:0;
+    }
+
+    input, textarea, select{
+      width:100%;
+      padding:12px;
+      margin-top:10px;
+      border-radius:10px;
+      border:1px solid #ccc;
+      font-size:15px;
+    }
+
+    textarea{
+      resize:none;
+      height:120px;
+    }
+
+    button{
+      width:100%;
+      padding:14px;
+      margin-top:15px;
+      border:none;
+      border-radius:12px;
+      background:#2563eb;
+      color:white;
+      font-size:16px;
+      font-weight:bold;
+      cursor:pointer;
+      transition:0.2s;
+    }
+
+    button:hover{
+      background:#1d4ed8;
+      transform:scale(1.02);
+    }
+
+    .teacher{
+      text-align:center;
+      background:#fee2e2;
+      padding:14px;
+      border-radius:12px;
+      margin-bottom:20px;
+      font-weight:bold;
+      font-size:18px;
+    }
+
+    .classroom{
+      display:grid;
+      gap:12px;
+    }
+
+    .seat{
+      background:#dbeafe;
+      border-radius:12px;
+      min-height:95px;
+      padding:15px;
+      text-align:center;
+
+      display:flex;
+      flex-direction:column;
+      justify-content:center;
+      align-items:center;
+    }
+
+    .seat-num{
+      font-size:13px;
+      color:#555;
+      margin-bottom:8px;
+    }
+
+    .student{
+      font-size:20px;
+      font-weight:bold;
+      color:#1e3a8a;
+    }
+
+    .grade{
+      margin-top:5px;
+      font-size:13px;
+      color:#444;
+    }
+
+    .info{
+      font-size:13px;
+      color:#666;
+      margin-top:5px;
+      line-height:1.5;
+    }
+
+    @media(max-width:900px){
+      .container{
+        grid-template-columns:1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<h1>📝 고급 시험 자리 배치 시스템</h1>
+
+<div class="container">
+
+  <div class="card">
+
+    <h2>기본 설정</h2>
+    <input type="number" id="studentCount" value="20" placeholder="학생 수">
+    <input type="number" id="rows" value="4" placeholder="세로 줄 수">
+    <input type="number" id="cols" value="5" placeholder="가로 줄 수">
+
+    <h2>성적 입력 (우수자 분산 배치)</h2>
+    <div class="info">
+      형식: 출석번호,성적 (성적은 A, B, C 등급 또는 점수)<br>
+      *상위 성적 보유자가 서로 인접하지 않게 배치됩니다.
+    </div>
+    <textarea id="grades">1,A
+2,A
+3,A
+4,A
+5,B
+6,B
+7,B
+8,C</textarea>
+
+    <h2>서로 띄울 학생</h2>
+    <div class="info">
+      형식: 출석번호-출석번호
+    </div>
+    <textarea id="separate">1-2</textarea>
+
+    <button onclick="generateSeats()">
+      자리 배치 생성
+    </button>
+
+  </div>
+
+  <div class="card">
+    <div class="teacher">
+      👨‍🏫 교탁
+    </div>
+    <div id="classroom" class="classroom"></div>
+  </div>
+
+</div>
+
+<script>
+
+function shuffle(array){
+  for(let i = array.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [array[i], array[j]] = [array[j], array[i]];
+  }
+  return array;
+}
+
+function isAdjacent(index1, index2, cols){
+  const row1 = Math.floor(index1 / cols);
+  const col1 = index1 % cols;
+  const row2 = Math.floor(index2 / cols);
+  const col2 = index2 % cols;
+
+  return Math.abs(row1 - row2) + Math.abs(col1 - col2) === 1;
+}
+
+function generateSeats(){
+  const studentCount = parseInt(document.getElementById("studentCount").value);
+  const rows = parseInt(document.getElementById("rows").value);
+  const cols = parseInt(document.getElementById("cols").value);
+  const totalSeats = rows * cols;
+
+  if(studentCount > totalSeats){
+    alert("자리보다 학생이 더 많음");
+    return;
+  }
+
+  const classroom = document.getElementById("classroom");
+  classroom.innerHTML = "";
+
+  let students = [];
+  for(let i = 1; i <= studentCount; i++){
+    students.push({ number: i, grade: "Z" }); // 기본 등급은 가장 낮게 설정
+  }
+
+  // 성적 데이터 파싱
+  const gradesText = document.getElementById("grades").value.trim();
+  if(gradesText){
+    const lines = gradesText.split("\n");
+    lines.forEach(line => {
+      const parts = line.split(",");
+      if(parts.length === 2){
+        const num = parseInt(parts[0]);
+        const grade = parts[1].trim().toUpperCase();
+        const student = students.find(s => s.number === num);
+        if(student) student.grade = grade;
+      }
+    });
+  }
+
+  // 분리 학생 데이터 파싱
+  const separateText = document.getElementById("separate").value.trim();
+  let separatePairs = [];
+  if(separateText){
+    const lines = separateText.split("\n");
+    lines.forEach(line => {
+      const parts = line.split("-");
+      if(parts.length === 2){
+        separatePairs.push([parseInt(parts[0]), parseInt(parts[1])]);
+      }
+    });
+  }
+
+  let finalLayout = new Array(totalSeats).fill(null);
+  let success = false;
+  let attempts = 0;
+
+  // 성적순 정렬 (A등급 등이 앞으로 오게)
+  students.sort((a, b) => a.grade.localeCompare(b.grade));
+
+  // 상위 성적과 하위 성적을 쪼개서 지그재그 배치 준비
+  while(!success && attempts < 100){
+    attempts++;
+    finalLayout.fill(null);
+
+    // 무작위성을 위해 같은 등급 내에서 셔플
+    let tempStudents = [...students];
+    shuffle(tempStudents);
+
+    // 체스판처럼 (row + col)이 짝수인 자리와 홀수인 자리를 구분해서 배치
+    let highSeatIndices = [];
+    let lowSeatIndices = [];
+
+    for(let i = 0; i < totalSeats; i++){
+      const r = Math.floor(i / cols);
+      const c = i % cols;
+      if((r + c) % 2 === 0) highSeatIndices.push(i);
+      else lowSeatIndices.push(i);
+    }
+
+    shuffle(highSeatIndices);
+    shuffle(lowSeatIndices);
+
+    let highCount = Math.ceil(tempStudents.length / 2);
+    let highGroup = tempStudents.slice(0, highCount);
+    let lowGroup = tempStudents.slice(highCount);
+
+    // 자리 채우기
+    highGroup.forEach(s => { if(highSeatIndices.length) finalLayout[highSeatIndices.pop()] = s; });
+    lowGroup.forEach(s => { if(lowSeatIndices.length) finalLayout[lowSeatIndices.pop()] = s; });
+
+    // 분리 조건 검사
+    let violate = false;
+    for(let pair of separatePairs){
+      const idx1 = finalLayout.findIndex(s => s && s.number === pair[0]);
+      const idx2 = finalLayout.findIndex(s => s && s.number === pair[1]);
+      
+      if(idx1 !== -1 && idx2 !== -1 && isAdjacent(idx1, idx2, cols)){
+        violate = true;
+        break;
+      }
+    }
+
+    if(!violate) success = true;
+  }
+
+  if(!success){
+    alert("조건에 맞는 배치를 찾지 못했습니다. 설정을 느슨하게 하거나 다시 시도하세요.");
+    return;
+  }
+
+  // 렌더링
+  classroom.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+
+  finalLayout.forEach((student, index)=>{
+    const seat = document.createElement("div");
+    seat.className = "seat";
+
+    if(student){
+      seat.innerHTML = `
+        <div class="seat-num">자리 ${index + 1}</div>
+        <div class="student">${student.number}번</div>
+        <div class="grade">성적: ${student.grade === 'Z' ? '-' : student.grade}</div>
+      `;
+    }else{
+      seat.innerHTML = `
+        <div class="seat-num">자리 ${index + 1}</div>
+        <div class="student">빈 자리</div>
+      `;
+    }
+    classroom.appendChild(seat);
+  });
+}
+
+generateSeats();
+</script>
+
+</body>
+</html>
